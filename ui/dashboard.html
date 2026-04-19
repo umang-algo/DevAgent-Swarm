@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DevAgent Swarm — Live Output</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #090b10; --card: rgba(15, 20, 35, 0.85); --border: rgba(255, 255, 255, 0.08); --text: #e8eaf0; --cyan: #63b3ed; --magenta: #d53f8c; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; padding: 2rem; margin: 0; }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; background: linear-gradient(135deg, var(--cyan), var(--magenta)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .status { margin-top: -10px; font-size: 0.85rem; color: #8892a4; text-transform: uppercase; margin-bottom: 2rem; }
+  .terminal { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; height: 500px; overflow-y: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; line-height: 1.6; }
+  .log-entry { margin-bottom: 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.02); padding-bottom: 0.5rem; }
+  .time { color: #8892a4; font-size: 0.75rem; margin-right: 10px; }
+  .agent { color: var(--cyan); font-weight: 600; margin-right: 10px; }
+  .msg { color: #ccd2e3; }
+  .msg.tool { color: var(--magenta); font-weight: 600; }
+  .pr { margin-top: 2rem; padding: 1rem; border-radius: 8px; background: rgba(104, 211, 145, 0.1); border: 1px solid rgba(104, 211, 145, 0.3); text-align: center; display: none; }
+  .pr a { color: #68d391; text-decoration: none; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🤖 Omniscient Swarm UI</h1>
+  <div class="status" id="status">Waiting to execute...</div>
+  
+  <div class="terminal" id="term"></div>
+  <div class="pr" id="pr-card">
+    🎉 Pull Request Ready: <a href="#" id="pr-link" target="_blank">View on GitHub</a>
+  </div>
+</div>
+
+<script>
+  let lastLen = 0;
+  const term = document.getElementById('term');
+  const evtSource = new EventSource('/events');
+  
+  evtSource.onmessage = (e) => {
+    try {
+      const state = JSON.parse(e.data);
+      if (state.status) document.getElementById('status').textContent = "Status: " + state.status;
+      
+      const logs = state.log || [];
+      if (logs.length > lastLen) {
+        for (let i = lastLen; i < logs.length; i++) {
+          const entry = logs[i];
+          const div = document.createElement('div');
+          div.className = 'log-entry';
+          const isTool = entry.msg.includes('Executed tool:');
+          div.innerHTML = `<span class="time">${entry.time}</span><span class="agent">${entry.agent}</span><span class="msg ${isTool ? 'tool' : ''}">${entry.msg}</span>`;
+          term.appendChild(div);
+        }
+        term.scrollTop = term.scrollHeight;
+        lastLen = logs.length;
+      }
+      
+      if (state.pr_url) {
+        document.getElementById('pr-card').style.display = 'block';
+        document.getElementById('pr-link').href = state.pr_url;
+      }
+    } catch (err) {}
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Architecture: Jira + Claude + AWS</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
+        
+        :root {
+            --bg-color: #020617;
+            --card-bg: rgba(30, 41, 59, 0.4);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --accent-aws: #ff9900;
+            --accent-claude: #d97757;
+            --accent-jira: #0052cc;
+            --accent-git: #f05032;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 50px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(circle at 15% 20%, rgba(0, 82, 204, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 85% 80%, rgba(217, 119, 87, 0.15) 0%, transparent 40%);
+        }
+
+        h1 {
+            font-weight: 600;
+            font-size: 2.5rem;
+            letter-spacing: -1px;
+            margin-bottom: 10px;
+            text-align: center;
+            background: linear-gradient(135deg, #ffffff, #94a3b8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            margin-bottom: 60px;
+            text-align: center;
+            max-width: 600px;
+            line-height: 1.6;
+        }
+
+        /* Container for the diagram */
+        .diagram-container {
+            display: grid;
+            grid-template-columns: repeat(3, 320px);
+            grid-template-rows: auto auto auto;
+            gap: 40px 60px;
+            position: relative;
+        }
+
+        /* The Nodes */
+        .node {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 24px;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .node:hover {
+            transform: translateY(-8px) scale(1.02);
+            background: rgba(30, 41, 59, 0.8);
+        }
+
+        .node-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 12px;
+            width: 100%;
+        }
+
+        .icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .node-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .node-desc {
+            font-size: 0.9rem;
+            color: #cbd5e1;
+            line-height: 1.5;
+            margin: 0;
+        }
+
+        /* Expandable content on hover */
+        .details {
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            transition: all 0.5s ease;
+            margin-top: 0;
+            font-size: 0.85rem;
+            color: #94a3b8;
+            border-top: 1px solid transparent;
+        }
+
+        .node:hover .details {
+            max-height: 250px;
+            opacity: 1;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top-color: var(--card-border);
+        }
+
+        .details ul {
+            margin: 0;
+            padding-left: 18px;
+        }
+        .details li {
+            margin-bottom: 6px;
+        }
+
+        /* Specific node styling */
+        .jira .icon { background: rgba(0, 82, 204, 0.2); color: #4c9aff; }
+        .jira:hover { box-shadow: 0 10px 40px rgba(0, 82, 204, 0.2); border-color: rgba(0, 82, 204, 0.5); }
+
+        .cicd .icon { background: rgba(255, 255, 255, 0.1); color: #fff; }
+        .cicd:hover { box-shadow: 0 10px 40px rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.5); }
+        
+        .claude .icon { background: rgba(217, 119, 87, 0.2); color: #f4a28c; }
+        .claude:hover { box-shadow: 0 10px 40px rgba(217, 119, 87, 0.3); border-color: rgba(217, 119, 87, 0.6); }
+
+        .aws .icon { background: rgba(255, 153, 0, 0.2); color: #ffb84d; }
+        .aws:hover { box-shadow: 0 10px 40px rgba(255, 153, 0, 0.2); border-color: rgba(255, 153, 0, 0.5); }
+
+        .git .icon { background: rgba(240, 80, 50, 0.2); color: #ff7d66; }
+        .git:hover { box-shadow: 0 10px 40px rgba(240, 80, 50, 0.2); border-color: rgba(240, 80, 50, 0.5); }
+
+        /* Grid placement */
+        .jira { grid-column: 1; grid-row: 1; }
+        .cicd { grid-column: 2; grid-row: 1; }
+        .aws { grid-column: 3; grid-row: 2; }
+        .claude { grid-column: 2; grid-row: 2; }
+        .git { grid-column: 2; grid-row: 3; }
+        .human { grid-column: 3; grid-row: 3; }
+
+        /* Animated SVG Connectors */
+        .connectors {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .line {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.15);
+            stroke-width: 3;
+            stroke-dasharray: 8 8;
+            animation: dash 20s linear infinite;
+        }
+
+        .line-solid {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.05);
+            stroke-width: 3;
+        }
+
+        .dot-pulse {
+            fill: #fff;
+            filter: drop-shadow(0 0 8px #fff);
+        }
+
+        @keyframes dash {
+            to { stroke-dashoffset: -1000; }
+        }
+
+        /* SVG definitions for exact routing based on grid */
+        /* Assuming 320px cols, 60px gap. Rows approx 180px, 40px gap */
+    </style>
+</head>
+<body>
+
+    <h1>Enterprise AI Automation Flow</h1>
+    <p class="subtitle">Hover over any component in the architecture to reveal the specific technical operations happening during the Jira-to-Bedrock automated fix cycle.</p>
+
+    <div class="diagram-container">
+        
+        <!-- SVG Connections Background -->
+        <svg class="connectors" viewBox="0 0 1080 600" preserveAspectRatio="none">
+            <!-- Jira to CI/CD -->
+            <path class="line-solid" d="M 320 80 L 380 80" />
+            <path class="line" d="M 320 80 L 380 80" />
+            <circle class="dot-pulse" r="4">
+                <animateMotion dur="2s" repeatCount="indefinite" path="M 320 80 L 380 80" />
+            </circle>
+
+            <!-- CI/CD to Claude Code -->
+            <path class="line-solid" d="M 540 180 L 540 220" />
+            <path class="line" d="M 540 180 L 540 220" />
+            <circle class="dot-pulse" r="4">
+                <animateMotion dur="1.5s" repeatCount="indefinite" path="M 540 180 L 540 220" />
+            </circle>
+
+            <!-- Claude Code to AWS Bedrock (Bi-directional) -->
+            <path class="line-solid" d="M 700 300 L 760 300" />
+            <path class="line" stroke="#d97757" d="M 700 300 L 760 300" />
+            <circle class="dot-pulse" fill="#d97757" r="4">
+                <animateMotion dur="1s" repeatCount="indefinite" path="M 700 300 L 760 300" />
+            </circle>
+            <circle class="dot-pulse" fill="#ff9900" r="4">
+                <animateMotion dur="1s" repeatCount="indefinite" path="M 760 305 L 700 305" />
+            </circle>
+
+            <!-- Claude Code to Git -->
+            <path class="line-solid" d="M 540 400 L 540 440" />
+            <path class="line" d="M 540 400 L 540 440" />
+            <circle class="dot-pulse" r="4">
+                <animateMotion dur="1.5s" repeatCount="indefinite" path="M 540 400 L 540 440" />
+            </circle>
+
+            <!-- Git to Human -->
+            <path class="line-solid" d="M 700 500 L 760 500" />
+            <path class="line" d="M 700 500 L 760 500" />
+            <circle class="dot-pulse" r="4">
+                <animateMotion dur="2s" repeatCount="indefinite" path="M 700 500 L 760 500" />
+            </circle>
+
+            <!-- Loop back Jira Status Update (Git to Jira) -->
+            <path class="line-solid" d="M 380 500 L 160 500 L 160 160" />
+            <path class="line" stroke="rgba(0,82,204,0.5)" d="M 380 500 L 160 500 L 160 160" />
+        </svg>
+
+        <!-- 1. Jira -->
+        <div class="node jira">
+            <div class="node-header">
+                <div class="icon">🟦</div>
+                <div>
+                    <h3 class="node-title">Jira Ticketing</h3>
+                </div>
+            </div>
+            <p class="node-desc">Status changes to <strong>Assign to AI</strong>, triggering a webhook emission.</p>
+            <div class="details">
+                <strong>Webhook Payload Details:</strong>
+                <ul>
+                    <li>Ticket ID (e.g. TRVL-402)</li>
+                    <li>Issue Description & Context</li>
+                    <li>Acceptance Criteria</li>
+                </ul>
+                Sends HTTPS POST request securely to the CI/CD orchestrator.
+            </div>
+        </div>
+
+        <!-- 2. CI/CD Orchestrator -->
+        <div class="node cicd">
+            <div class="node-header">
+                <div class="icon">⚙️</div>
+                <div>
+                    <h3 class="node-title">CI/CD Orchestrator</h3>
+                </div>
+            </div>
+            <p class="node-desc">Receives webhook, checks out the codebase, and prepares the environment.</p>
+            <div class="details">
+                <strong>Pipeline Steps:</strong>
+                <ul>
+                    <li>Creates ephemeral container</li>
+                    <li>Authenticates with AWS IAM</li>
+                    <li>Clones repo & creates branch <code>ai-fix/TRVL-402</code></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 4. Claude Code -->
+        <div class="node claude">
+            <div class="node-header">
+                <div class="icon">🤖</div>
+                <div>
+                    <h3 class="node-title">Claude Code Agent</h3>
+                </div>
+            </div>
+            <p class="node-desc">Runs autonomously in headless <code>--print</code> mode inside the build server.</p>
+            <div class="details">
+                <strong>Execution Loop:</strong>
+                <ul>
+                    <li>Analyzes codebase structure</li>
+                    <li>Locates routing/grouping files</li>
+                    <li>Edits code & writes new unit tests</li>
+                    <li>Iterates on bash until <code>npm test</code> passes</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 3. Amazon Bedrock -->
+        <div class="node aws">
+            <div class="node-header">
+                <div class="icon">☁️</div>
+                <div>
+                    <h3 class="node-title">Amazon Bedrock</h3>
+                </div>
+            </div>
+            <p class="node-desc">Performs logical inference inside your isolated AWS VPC boundary.</p>
+            <div class="details">
+                <strong>Security Benefits:</strong>
+                <ul>
+                    <li>Zero data retention policy</li>
+                    <li>No cross-training on corporate IP</li>
+                    <li>Utilizes AWS PrivateLink</li>
+                </ul>
+                Powers the intelligence of the Claude Code Agent.
+            </div>
+        </div>
+
+        <!-- 5. Source Control -->
+        <div class="node git">
+            <div class="node-header">
+                <div class="icon">🔀</div>
+                <div>
+                    <h3 class="node-title">Git Repository</h3>
+                </div>
+            </div>
+            <p class="node-desc">Agent commits the fix and pushes a new branch for code review.</p>
+            <div class="details">
+                <strong>Pipeline Cleanup:</strong>
+                <ul>
+                    <li><code>git push origin branch-name</code></li>
+                    <li>Opens Pull/Merge Request automatically</li>
+                    <li>Transitions Jira ticket to "In Review"</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 6. Human Review -->
+        <div class="node human">
+            <div class="node-header">
+                <div class="icon">🧑‍💻</div>
+                <div>
+                    <h3 class="node-title">Human Engineer</h3>
+                </div>
+            </div>
+            <p class="node-desc">Provides the final quality check and merges the code to production.</p>
+            <div class="details">
+                <strong>Handoff:</strong>
+                <ul>
+                    <li>Reviews the AI-generated MR</li>
+                    <li>Confirms test coverage is adequate</li>
+                    <li>Merges safely to master</li>
+                </ul>
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>

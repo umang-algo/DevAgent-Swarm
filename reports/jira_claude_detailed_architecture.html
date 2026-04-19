@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deep-Dive Architecture: Automated AI Engineering</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap');
+        
+        :root {
+            --bg-base: #020617;
+            --bg-surface: #0f172a;
+            --border-light: rgba(94, 114, 228, 0.2);
+            --border-glow: rgba(94, 114, 228, 0.5);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-code: #38bdf8;
+            
+            --color-jira: #0052cc;
+            --color-aws: #ff9900;
+            --color-claude: #d97757;
+            --color-git: #f05032;
+            --color-sec: #10b981;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 40px;
+            background-image: 
+                radial-gradient(ellipse at top right, rgba(217, 119, 87, 0.08) 0%, transparent 40%),
+                radial-gradient(ellipse at bottom left, rgba(0, 82, 204, 0.08) 0%, transparent 40%),
+                linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 30px 30px, 30px 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+
+        h1 {
+            font-size: 2.8rem;
+            font-weight: 700;
+            letter-spacing: -1px;
+            margin: 0 0 15px 0;
+            background: linear-gradient(135deg, #fff, #94a3b8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            max-width: 800px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        /* Scalable Wrapper to ensure SVG matches grid perfectly */
+        .wrapper {
+            position: relative;
+            width: 1332px; /* 280+24+350+24+350+24+280 */
+            height: 900px;
+        }
+
+        .architecture-grid {
+            display: grid;
+            grid-template-columns: 280px 350px 350px 280px;
+            gap: 24px;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0; left: 0;
+            z-index: 2;
+        }
+
+        /* SVG Line drawing layer */
+        .connectors {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .line {
+            fill: none;
+            stroke: rgba(255,255,255,0.15);
+            stroke-width: 3;
+            stroke-dasharray: 6;
+            animation: dash 1.5s linear infinite;
+        }
+
+        .line-solid {
+            fill: none;
+            stroke: rgba(255,255,255,0.05);
+            stroke-width: 3;
+        }
+
+        @keyframes dash {
+            to { stroke-dashoffset: -24; }
+        }
+
+        .particle {
+            fill: #38bdf8;
+            filter: drop-shadow(0 0 6px #38bdf8);
+        }
+
+        /* Columns */
+        .column {
+            display: flex;
+            flex-direction: column;
+            gap: 40px;
+        }
+
+        .column-title {
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 2px;
+            color: var(--text-secondary);
+            margin-bottom: -20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .column-title::after {
+            content: '';
+            flex-grow: 1;
+            height: 1px;
+            background: var(--border-light);
+        }
+
+        /* Base Card Styling */
+        .card {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 24px;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            position: relative;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            margin-bottom: auto;
+        }
+
+        .card:hover {
+            border-color: var(--border-glow);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+        }
+
+        /* Step Badge */
+        .step-badge {
+            position: absolute;
+            top: -15px;
+            left: -15px;
+            width: 34px;
+            height: 34px;
+            background: #e2e8f0;
+            color: #0f172a;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 16px;
+            box-shadow: 0 0 15px rgba(255,255,255,0.3);
+            z-index: 10;
+        }
+        
+        .c-jira .step-badge { background: #4c9aff; color: white; box-shadow: 0 0 15px rgba(0,82,204,0.6); }
+        .c-git-runner .step-badge { background: #94a3b8; color: #020617; box-shadow: 0 0 15px rgba(255,255,255,0.3); }
+        .c-claude-rt .step-badge { background: #f4a28c; color: #020617; box-shadow: 0 0 15px rgba(217,119,87,0.6); }
+        .c-claude-loop .step-badge { background: #f4a28c; color: #020617; box-shadow: 0 0 15px rgba(217,119,87,0.6); }
+        .c-aws .step-badge { background: #ffb84d; color: #020617; box-shadow: 0 0 15px rgba(255,153,0,0.6); }
+        .c-git .step-badge { background: #ff7d66; color: #020617; box-shadow: 0 0 15px rgba(240,80,50,0.6); }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .card-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin: 0;
+            color: #fff;
+        }
+
+        /* Detailed Modules */
+        .module {
+            background: rgba(0,0,0,0.25);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .module:last-child { margin-bottom: 0; }
+        
+        .module-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .module-name {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .module-detail {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.75rem;
+            color: var(--text-code);
+            opacity: 0.8;
+            margin: 0;
+            word-break: break-all;
+        }
+
+        /* Specific Brand Colors */
+        .c-jira .card-icon { background: rgba(0,82,204,0.2); color: #4c9aff; border: 1px solid rgba(0,82,204,0.4); }
+        .c-aws .card-icon { background: rgba(255,153,0,0.2); color: #ffb84d; border: 1px solid rgba(255,153,0,0.4); }
+        .c-claude-rt .card-icon, .c-claude-loop .card-icon { background: rgba(217,119,87,0.2); color: #f4a28c; border: 1px solid rgba(217,119,87,0.4); }
+        .c-git .card-icon, .c-git-runner .card-icon { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+        .c-sec .card-icon { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Step-By-Step Architecture Flow</h1>
+        <p class="subtitle">Follow the numbered sequence to trace how an issue flows from a Jira ticket, through the CI orchestrator, is analyzed and repaired by the Claude Agent, and finally merged to production.</p>
+    </div>
+
+    <!-- Scalable wrapper matches SVG exactly to the overlaying Grid -->
+    <div class="wrapper">
+
+        <!-- SVG Linking Paths -->
+        <svg class="connectors" viewBox="0 0 1332 900">
+            <!-- Definitions for arrowheads -->
+            <defs>
+                <marker id="arrowHead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                    <path d="M0,0 L0,6 L9,3 z" fill="rgba(255,255,255,0.4)" />
+                </marker>
+                <marker id="arrowHeadAws" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                    <path d="M0,0 L0,6 L9,3 z" fill="#ffb84d" />
+                </marker>
+            </defs>
+
+            <!-- 1. Jira to CI/CD Runner (Horizontal) -->
+            <path class="line-solid" d="M 280 180 L 304 180" marker-end="url(#arrowHead)" />
+            <path class="line" d="M 280 180 L 304 180" />
+            <circle class="particle" r="4">
+                <animateMotion dur="1.5s" repeatCount="indefinite" path="M 280 180 L 304 180" />
+            </circle>
+
+            <!-- 2. CI/CD Runner to Claude Code Runtime (Vertical) -->
+            <path class="line-solid" d="M 479 310 L 479 386" marker-end="url(#arrowHead)" />
+            <path class="line" d="M 479 310 L 479 386" />
+            <circle class="particle" r="4">
+                <animateMotion dur="1.5s" repeatCount="indefinite" path="M 479 310 L 479 386" />
+            </circle>
+
+            <!-- 3. Claude Code Runtime to Autonomous Loop (Horizontal) -->
+            <path class="line-solid" d="M 654 480 L 678 480" marker-end="url(#arrowHead)" />
+            <path class="line" d="M 654 480 L 678 480" />
+            <circle class="particle" r="4">
+                <animateMotion dur="1s" repeatCount="indefinite" path="M 654 480 L 678 480" />
+            </circle>
+
+            <!-- 4. Autonomous Loop to Bedrock (Diagonal/Horizontal) -->
+            <path class="line-solid" stroke="#ffb84d" d="M 1028 150 L 1052 150" marker-end="url(#arrowHeadAws)" />
+            <path class="line" stroke="#ffb84d" d="M 1028 150 L 1052 150" />
+            
+            <path class="line-solid" stroke="#f4a28c" d="M 1052 170 L 1028 170" marker-end="url(#arrowHead)" />
+            <circle class="particle" r="4" fill="#ffb84d">
+                <animateMotion dur="1.5s" repeatCount="indefinite" path="M 1028 150 L 1052 150" />
+            </circle>
+
+            <!-- Loop internal visualizer (Circle looping) -->
+            <path class="line" d="M 1028 480 Q 1060 480 1060 520 Q 1060 560 1028 560" stroke="#f4a28c" />
+            
+            <!-- 5. Autonomous Loop to Resolution/Git (Diagonal) -->
+            <path class="line-solid" d="M 1028 480 L 1052 480" marker-end="url(#arrowHead)" />
+            <path class="line" d="M 1028 480 L 1052 480" />
+            <circle class="particle" r="4">
+                <animateMotion dur="1.5s" repeatCount="indefinite" path="M 1028 480 L 1052 480" />
+            </circle>
+        </svg>
+
+        <!-- HTML Grid Overlay -->
+        <div class="architecture-grid">
+            
+            <!-- Column 1 -->
+            <div class="column">
+                <div class="column-title">Source</div>
+                
+                <div class="card c-jira">
+                    <div class="step-badge">1</div>
+                    <div class="card-header">
+                        <div class="card-icon"><i class="fab fa-jira"></i></div>
+                        <h3 class="card-title">Jira Event Trigger</h3>
+                    </div>
+                    <div class="module">
+                        <div class="module-header">
+                            <span class="module-name"><i class="fas fa-bolt"></i> State Change</span>
+                        </div>
+                        <p class="module-detail">Ticket assigned to AI agent</p>
+                    </div>
+                    <div class="module">
+                        <div class="module-header">
+                            <span class="module-name"><i class="fas fa-code"></i> Payload Emitted</span>
+                        </div>
+                        <p class="module-detail">{ "issue": "TRVL-402" }</p>
+                    </div>
+                </div>
+
+                <div class="card c-sec">
+                    <div class="card-header">
+                        <div class="card-icon"><i class="fas fa-shield-alt"></i></div>
+                        <h3 class="card-title">Secret Manager</h3>
+                    </div>
+                    <p class="module-detail" style="margin-top: 10px;">AWS_ACCESS_KEY_ID<br>GITHUB_TOKEN</p>
+                </div>
+            </div>
+
+            <!-- Column 2 -->
+            <div class="column">
+                <div class="column-title">Orchestrator</div>
+
+                <div class="card c-git-runner">
+                    <div class="step-badge">2</div>
+                    <div class="card-header">
+                        <div class="card-icon"><i class="fab fa-github"></i></div>
+                        <h3 class="card-title">CI/CD Runner</h3>
+                    </div>
+                    
+                    <div class="module">
+                        <div class="module-header">
+                            <span class="module-name"><i class="fas fa-box"></i> Setup Env</span>
+                        </div>
+                        <p class="module-detail">git checkout -b ai-fix<br>npm install -g claude-code</p>
+                    </div>
+                </div>
+
+                <div class="card c-claude-rt">
+                    <div class="step-badge">3</div>
+                    <div class="card-header">
+                        <div class="card-icon"><i class="fas fa-terminal"></i></div>
+                        <h3 class="card-title">Claude CLI Spawn</h3>
+                    </div>
+                    <div class="module">
+                        <div class="module-header">
+                            <span class="module-name"><i class="fas fa-play"></i> Headless Execution</span>
+                        </div>
+                        <p class="module-detail">$ claude -p "Fix issue TRVL.."</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 3 -->
+            <div class="column" style="grid-row: span 2;">
+                <div class="column-title">Agent Engine</div>
+
+                <div class="card c-claude-loop" style="flex-grow: 1; margin-top: 60px;">
+                    <div class="step-badge">4</div>
+                    <div class="card-header">
+                        <div class="card-icon"><i class="fas fa-brain"></i></div>
+                        <h3 class="card-title">Autonomous Action Loop</h3>
+                    </div>
+
+                    <div style="color: #94a3b8; font-size: 0.85rem; margin-bottom: 20px;">
+                        The agent continuously assesses the objective and invokes tools until the tests pass.
+                    </div>
+
+                    <div class="module">
+                        <div class="module-header">
+                            <span class="module-name"><i class="fas fa-search"></i> Context Tool</span>
+                        </div>
+                        <p class="module-detail">Action: grep_search()<br>Finding files related to bug.</p>
+                    </div>
+                    
+                    <div style="text-align: center; color: rgba(255,255,255,0.2); margin: 5px 0;">
+                        <i class="fas fa-arrow-down"></i>
+                    </div>
+
+                    <div class="module">
+                        <div class="module-header">
+                            <span class="module-name"><i class="fas fa-edit"></i> Edit Tool</span>
+                        </div>
+                        <p class="module-detail">Action: replace_file_content()<br>Injects code fix into AST.</p>
+                    </div>
+
+                    <div style="text-align: center; color: rgba(255,255,255,0.2); margin: 5px 0;">
+                        <i class="fas fa-arrow-down"></i>
+                    </div>
+
+                    <div class="module">
+                        <div class="module-header">
+                            <span class="module-name"><i class="fas fa-vial"></i> CLI Tool</span>
+                        </div>
+                        <p class="module-detail">Action: run_command()<br>> npm run test<br>Evaluating success...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 4 -->
+            <div class="column">
+                <div class="column-title">Inference & Output</div>
+
+                <div class="card c-aws">
+                    <div class="step-badge">5</div>
+                    <div class="card-header">
+                        <div class="card-icon"><i class="fab fa-aws"></i></div>
+                        <h3 class="card-title">Bedrock VPC</h3>
+                    </div>
+                    <div class="module">
+                        <div class="module-header">
+                            <span class="module-name"><i class="fas fa-lock"></i> PrivateLink</span>
+                        </div>
+                        <p class="module-detail">ANTHROPIC_BEDROCK_BASE_URL<br>Queries Claude 3.5 Sonnet</p>
+                    </div>
+                </div>
+
+                <div class="card c-git" style="margin-top: auto;">
+                    <div class="step-badge">6</div>
+                    <div class="card-header">
+                        <div class="card-icon"><i class="fas fa-code-branch"></i></div>
+                        <h3 class="card-title">Handoff Process</h3>
+                    </div>
+                    <div class="module">
+                        <div class="module-header">
+                            <span class="module-name"><i class="fab fa-github"></i> Pull Request</span>
+                        </div>
+                        <p class="module-detail">git push origin ai-fix-TRVL<br>gh pr create --title "AI Fix"</p>
+                    </div>
+                    <div class="module">
+                        <div class="module-header">
+                            <span class="module-name"><i class="fas fa-sync"></i> Jira Sync</span>
+                        </div>
+                        <p class="module-detail">Transition -> "In Review"</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</body>
+</html>
